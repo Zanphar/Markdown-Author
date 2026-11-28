@@ -26,6 +26,10 @@ jobs:
         run: |
           sh -n builder.sh
           sh -n build.sh
+          # The packaging steps call these directly, so the executable bit has to
+          # survive the checkout.
+          test -x builder.sh
+          test -x build.sh
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -133,21 +137,52 @@ jobs:
         run: |
           Xvfb :99 -screen 0 1600x1000x24 </dev/null >/tmp/xvfb.log 2>&1 &
           XPID=$!
-          sleep 2
           export DISPLAY=:99
-          ./build/Markdown-Author --no-register </dev/null >/tmp/app.log 2>&1 &
-          APP=$!
-          sleep 4
-          if ! kill -0 "$APP" 2>/dev/null; then
-            echo "::error::the windowed application exited early"
-            cat /tmp/app.log
+
+          # Wait for the X server to accept connections; starting the app first
+          # makes it exit with "Could not open the X display".
+          ready=""
+          for _ in $(seq 1 20); do
+            if xdpyinfo >/dev/null 2>&1; then ready=1; break; fi
+            sleep 0.5
+          done
+          if [ -z "$ready" ]; then
+            echo "::error::the virtual display never came up"
+            cat /tmp/xvfb.log
             kill "$XPID" 2>/dev/null || true
             exit 1
           fi
-          WID=$(xdotool search --name "Markdown Author" | head -n 1)
-          xprop -id "$WID" WM_CLASS _NET_WM_NAME _NET_WM_PID
-          test -n "$WID"
+
+          ./build/Markdown-Author --no-register </dev/null >/tmp/app.log 2>&1 &
+          APP=$!
+
+          # Wait for the window rather than guessing how long mapping takes.
+          WID=""
+          for _ in $(seq 1 20); do
+            sleep 1
+            if ! kill -0 "$APP" 2>/dev/null; then
+              echo "::error::the windowed application exited early"
+              cat /tmp/app.log
+              kill "$XPID" 2>/dev/null || true
+              exit 1
+            fi
+            WID=$(xdotool search --name "Markdown Author" 2>/dev/null | head -n 1)
+            if [ -n "$WID" ]; then break; fi
+          done
+          if [ -z "$WID" ]; then
+            echo "::error::no window titled 'Markdown Author' appeared within 20s"
+            cat /tmp/app.log
+            kill "$APP" "$XPID" 2>/dev/null || true
+            exit 1
+          fi
+
+          PROPS=$(xprop -id "$WID" WM_CLASS _NET_WM_NAME _NET_WM_PID)
+          echo "$PROPS"
+          echo "$PROPS" | grep -q 'WM_CLASS(STRING) = "Markdown-Author", "Markdown-Author"'
+          echo "$PROPS" | grep -q '_NET_WM_NAME(UTF8_STRING) = ".*Markdown Author"'
+          echo "$PROPS" | grep -q '_NET_WM_PID(CARDINAL)'
           kill "$APP" "$XPID" 2>/dev/null || true
+          echo "the window is up with the expected WM_CLASS, title and PID"
 
       - name: Package (builder.sh)
         run: ./builder.sh
