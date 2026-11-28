@@ -1,0 +1,10 @@
+Markdown Author 1.0.0
+Windows, macOS and Linux
+---------------------------------------
+Native Markdown editor and viewer built
+from scratch in C++17: ribbon UI, live
+preview, GFM tables and task lists.
+PNG/JPEG/BMP images decoded in-house.
+One self-contained binary: no runtime,
+no third-party libraries. MIT licence.
+Unzip and run. No installer needed.

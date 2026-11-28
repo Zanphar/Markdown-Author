@@ -1,0 +1,3 @@
+/* Markdown Author — Windows resources */
+1 24 "@MA_RES@/app.manifest"
+2 ICON "@MA_RES@/app.ico"

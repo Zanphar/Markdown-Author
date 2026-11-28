@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (X11)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake libx11-dev xvfb xdotool x11-utils
+
+      - name: Check the shell scripts
+        run: |
+          sh -n builder.sh
+          sh -n build.sh
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Self-test
+        run: ./build/Markdown-Author --self-test
+
+      - name: Headless render
+        run: |
+          ./build/Markdown-Author --screenshot build/headless.png --dark --width 1200 --height 820
+          test -s build/headless.png
+
+      # Creates a real window on a virtual display: window creation, the input
+      # method context, WM_CLASS/_NET_WM_NAME and the first blit all run.
+      - name: Window smoke test (Xvfb)
+        run: |
+          Xvfb :99 -screen 0 1600x1000x24 </dev/null >/tmp/xvfb.log 2>&1 &
+          XPID=$!
+          sleep 2
+          export DISPLAY=:99
+          ./build/Markdown-Author --no-register </dev/null >/tmp/app.log 2>&1 &
+          APP=$!
+          sleep 4
+          if ! kill -0 "$APP" 2>/dev/null; then
+            echo "::error::the windowed application exited early"
+            cat /tmp/app.log
+            kill "$XPID" 2>/dev/null || true
+            exit 1
+          fi
+          WID=$(xdotool search --name "Markdown Author" | head -n 1)
+          xprop -id "$WID" WM_CLASS _NET_WM_NAME _NET_WM_PID
+          test -n "$WID"
+          kill "$APP" "$XPID" 2>/dev/null || true
+
+      - name: Package (builder.sh)
+        run: ./builder.sh
+
+      - name: Verify the packaged tree
+        run: |
+          root=$(ls -d dist/Markdown-Author-*-linux-* | head -n 1)
+          test -x "$root/bin/Markdown-Author"
+          test -f "$root/share/applications/Markdown-Author.desktop"
+          test -f "$root/share/icons/hicolor/256x256/apps/Markdown-Author.png"
+          test -f "dist/$(basename "$root").tar.gz"
+          "$root/bin/Markdown-Author" --self-test
+
+      - name: Install with CMake
+        run: |
+          cmake --install build --prefix "$PWD/build/prefix"
+          test -x build/prefix/bin/Markdown-Author
+          test -f build/prefix/share/applications/Markdown-Author.desktop
+
+  macos:
+    name: macOS (${{ matrix.mode }}, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            mode: native
+          # A second build with both SDK slices covers Intel without an Intel runner.
+          - runner: macos-15
+            mode: universal
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Report the toolchain
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          cmake --version | head -n 1
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(sysctl -n hw.ncpu)"
+
+      - name: Self-test (CMake build)
+        run: ./build/*.app/Contents/MacOS/Markdown-Author --self-test
+
+      - name: Headless render
+        run: |
+          ./build/*.app/Contents/MacOS/Markdown-Author --screenshot build/headless.png --dark
+          test -s build/headless.png
+
+      - name: Package (builder.sh)
+        run: |
+          if [ "${{ matrix.mode }}" = universal ]; then
+            ./builder.sh --universal
+          else
+            ./builder.sh
+          fi
+
+      - name: Verify the bundle
+        run: |
+          set -e
+          APP="dist/Markdown Author.app"
+          test -x "$APP/Contents/MacOS/Markdown-Author"
+          test -f "$APP/Contents/Info.plist"
+          test -f "$APP/Contents/PkgInfo"
+          test -f "$APP/Contents/Resources/app.icns"
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --verify --verbose=2 "$APP"
+          echo "identifier: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")"
+          echo "executable: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
+          echo "minimum:    $(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
+          echo "archs:      $(lipo -archs "$APP/Contents/MacOS/Markdown-Author")"
+          ls -l dist/*.zip
+          if [ "${{ matrix.mode }}" = universal ]; then
+            lipo -archs "$APP/Contents/MacOS/Markdown-Author" | grep -q x86_64
+            lipo -archs "$APP/Contents/MacOS/Markdown-Author" | grep -q arm64
+          fi
+
+      - name: Self-test (packaged bundle)
+        run: '"dist/Markdown Author.app/Contents/MacOS/Markdown-Author" --self-test'
+
+      # Exercises the Cocoa window, the menu bar and the first blit for real.
+      - name: Window smoke test
+        run: |
+          "dist/Markdown Author.app/Contents/MacOS/Markdown-Author" --no-register \
+            </dev/null >/tmp/app.log 2>&1 &
+          APP=$!
+          sleep 5
+          if ! kill -0 "$APP" 2>/dev/null; then
+            echo "::error::the bundled application exited early"
+            cat /tmp/app.log
+            exit 1
+          fi
+          echo "the window stayed up for 5s"
+          kill "$APP" 2>/dev/null || true

@@ -1,0 +1,15 @@
+build/
+build-dist/
+dist/
+out/
+_download_check/
+__pycache__/
+*.log
+*.png
+!docs/*.png
+*.jpg
+!installer/*.png
+!samples/*.png
+!res/*.png
+samples/assets/
+.DS_Store

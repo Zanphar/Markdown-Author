@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Markdown Author
+GenericName=Markdown Editor
+Comment=Write and read Markdown documents
+Exec=Markdown-Author %f
+Icon=Markdown-Author
+Terminal=false
+Categories=Utility;TextEditor;Office;
+MimeType=text/markdown;text/x-markdown;
+StartupNotify=true
