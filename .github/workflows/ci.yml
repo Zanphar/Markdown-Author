@@ -40,6 +40,39 @@ jobs:
           ./build/Markdown-Author --screenshot build/headless.png --dark --width 1200 --height 820
           test -s build/headless.png
 
+      # File-type registration is the least exercised part of the X11 backend: it
+      # writes a desktop entry, hands it to xdg-mime and removes it again.
+      - name: File-type registration (--register / --unregister)
+        run: |
+          set -euo pipefail
+          BIN=$(readlink -f ./build/Markdown-Author)
+          DESKTOP="$HOME/.local/share/applications/Markdown-Author.desktop"
+          LEGACY="$HOME/.local/share/applications/markdown-author.desktop"
+          rm -f "$DESKTOP" "$LEGACY"
+
+          ./build/Markdown-Author --register
+          test -f "$DESKTOP"
+          echo "--- generated desktop entry ---"
+          cat "$DESKTOP"
+
+          # Exec must name this exact binary by absolute path, with %f for the file.
+          if ! grep -Eq '^Exec="/[^"]*" %f$' "$DESKTOP"; then
+            echo "::error::Exec is not a quoted absolute path with a %f placeholder"
+            exit 1
+          fi
+          grep -Fxq "Exec=\"$BIN\" %f" "$DESKTOP"
+          grep -Fxq 'Type=Application' "$DESKTOP"
+          grep -Fxq 'Name=Markdown Author' "$DESKTOP"
+          grep -Fxq 'MimeType=text/markdown;text/x-markdown;' "$DESKTOP"
+
+          ./build/Markdown-Author --unregister
+          if [ -e "$DESKTOP" ]; then
+            echo "::error::the desktop entry survived --unregister"
+            exit 1
+          fi
+          test ! -e "$LEGACY"
+          echo "registration and removal behave as expected"
+
       # Creates a real window on a virtual display: window creation, the input
       # method context, WM_CLASS/_NET_WM_NAME and the first blit all run.
       - name: Window smoke test (Xvfb)

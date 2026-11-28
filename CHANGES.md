@@ -112,7 +112,10 @@ when the project version is bumped.
 - `.github/workflows/ci.yml` builds and tests both non-Windows backends on every push.
   Ubuntu installs `libx11-dev` and Xvfb, runs the self-test, renders headlessly, opens a
   real window on the virtual display and checks `WM_CLASS`, `_NET_WM_NAME` and
-  `_NET_WM_PID`, then packages with `builder.sh` and re-runs the packaged self-test.
+  `_NET_WM_PID`. It then exercises file type registration: `--register` must write a
+  desktop entry whose `Exec` is the absolute path of that binary with `%f` and whose
+  `MimeType` covers Markdown, and `--unregister` must remove it again. Finally it
+  packages with `builder.sh` and re-runs the packaged self-test.
   macOS builds on an arm64 runner plus a universal (arm64 + x86_64) build, verifies the
   bundle's plist, icon and code signature, and launches the packaged application.
 
