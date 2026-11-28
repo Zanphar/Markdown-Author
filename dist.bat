@@ -48,7 +48,9 @@ if not exist "%APP_EXE%" (
 )
 
 set "STAGE_NAME=Markdown-Author-%APP_VERSION%-win64"
-set "DIST_DIR=dist"
+rem Each platform writes to its own folder so builds never overwrite each other.
+set "DIST_ROOT=dist"
+set "DIST_DIR=%DIST_ROOT%\windows"
 set "STAGE_ROOT=%BUILD_DIR%\stage"
 set "STAGE_DIR=%STAGE_ROOT%\%STAGE_NAME%"
 set "ZIP_FILE=%DIST_DIR%\%STAGE_NAME%.zip"
@@ -59,10 +61,14 @@ set "DIST_ABS=%CD%\%DIST_DIR%"
 echo  [3/5] Staging the portable distribution...
 if exist "%DIST_DIR%" rmdir /s /q "%DIST_DIR%"
 if exist "%DIST_DIR%" (
-  echo  [ERROR] Could not clear the dist folder. Close any open files in it.
+  echo  [ERROR] Could not clear %DIST_DIR%. Close any open files in it.
   goto :fail
 )
 mkdir "%DIST_DIR%"
+if not exist "%DIST_DIR%" (
+  echo  [ERROR] Could not create %DIST_DIR%.
+  goto :fail
+)
 if exist "%STAGE_ROOT%" rmdir /s /q "%STAGE_ROOT%"
 mkdir "%STAGE_DIR%"
 copy /y "%APP_EXE%" "%STAGE_DIR%\Markdown-Author.exe" >nul

@@ -4,16 +4,16 @@
 #
 #    ./builder.sh                  Release build, then package for this system
 #    ./builder.sh Debug            Debug build
-#    ./builder.sh clean            wipe build/ and dist/ first
+#    ./builder.sh clean            wipe build/ and this platform's dist/ folder
 #    ./builder.sh --universal      macOS only: x86_64 + arm64 in one bundle
 #    ./builder.sh --no-sign        macOS only: skip the ad-hoc code signature
 #    ./builder.sh --no-zip         leave only the bundle / directory, no archive
 #
-#  macOS produces "dist/Markdown Author.app" with Contents/MacOS/Markdown-Author,
+#  macOS produces "dist/macos/Markdown Author.app" with Contents/MacOS/Markdown-Author,
 #  the generated Info.plist, Contents/Resources/app.icns built from
 #  res/Markdown-Author.png, a PkgInfo file and an ad-hoc signature (Apple silicon
 #  refuses to start an unsigned arm64 binary). Linux produces a relocatable tree
-#  under dist/ holding the binary, the desktop entry, the hicolor icon and the
+#  under dist/linux/ holding the binary, the desktop entry, the hicolor icon and the
 #  documentation, plus a .tar.gz of that tree.
 #
 #  On Windows use dist.bat instead; that script also builds the installer.
@@ -29,7 +29,7 @@ usage() {
 
    Release       optimised build (default)
    Debug         symbols, no optimisation
-   clean         remove build/ and dist/ before building
+   clean         remove build/ and this platform's dist/ folder before building
    --universal   macOS only: build x86_64 and arm64 into one universal bundle
    --no-sign     macOS only: do not ad-hoc sign the bundle
    --no-zip      do not create the archive next to the bundle or directory
@@ -121,7 +121,11 @@ fi
 echo
 
 BUILD_DIR=build
-DIST_DIR=dist
+# Each platform writes to its own folder so builds never overwrite each other.
+case "$PLATFORM" in
+    macos) DIST_DIR="dist/macos" ;;
+    linux) DIST_DIR="dist/linux" ;;
+esac
 
 if [ "$DO_CLEAN" = 1 ]; then
     for d in "$BUILD_DIR" "$DIST_DIR"; do
@@ -185,7 +189,7 @@ if [ "$PLATFORM" = macos ]; then
         exit 1
     fi
 
-    echo " [3/4] Assembling 'dist/Markdown Author.app' ..."
+    echo " [3/4] Assembling '$DIST_DIR/Markdown Author.app' ..."
     rm -rf "$APP"
     ditto "$BUILT_APP" "$APP"
 
@@ -265,7 +269,7 @@ if [ "$PLATFORM" = macos ]; then
     echo "   $APP_ABS  ($((SIZE_KB / 1024)) MB on disk)"
     echo "   architectures: $(lipo -archs "$BUNDLE_BIN" 2>/dev/null || echo "$ARCH")"
     if [ "$DO_ZIP" = 1 ] && [ -f "$DIST_DIR/$ZIP_NAME" ]; then
-        echo "   archive:       dist/$ZIP_NAME"
+        echo "   archive:       $DIST_DIR/$ZIP_NAME"
     fi
     echo
     echo " Open it with:  open \"$APP_ABS\""
@@ -316,7 +320,7 @@ echo
 echo " Directory ready:"
 echo "   $(cd "$DIST_DIR" && pwd)/$ROOT_REL"
 if [ "$DO_ZIP" = 1 ]; then
-    echo "   archive: dist/$TARBALL"
+    echo "   archive: $DIST_DIR/$TARBALL"
 fi
 echo
 echo " Install for the current account:"

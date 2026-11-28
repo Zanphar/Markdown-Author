@@ -100,11 +100,11 @@ jobs:
 
       - name: Verify the packaged tree
         run: |
-          root=$(ls -d dist/Markdown-Author-*-linux-* | head -n 1)
+          root=$(ls -d dist/linux/Markdown-Author-*-linux-* | head -n 1)
           test -x "$root/bin/Markdown-Author"
           test -f "$root/share/applications/Markdown-Author.desktop"
           test -f "$root/share/icons/hicolor/256x256/apps/Markdown-Author.png"
-          test -f "dist/$(basename "$root").tar.gz"
+          test -f "dist/linux/$(basename "$root").tar.gz"
           "$root/bin/Markdown-Author" --self-test
 
       - name: Install with CMake
@@ -160,7 +160,7 @@ jobs:
       - name: Verify the bundle
         run: |
           set -e
-          APP="dist/Markdown Author.app"
+          APP="dist/macos/Markdown Author.app"
           test -x "$APP/Contents/MacOS/Markdown-Author"
           test -f "$APP/Contents/Info.plist"
           test -f "$APP/Contents/PkgInfo"
@@ -171,19 +171,19 @@ jobs:
           echo "executable: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Contents/Info.plist")"
           echo "minimum:    $(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
           echo "archs:      $(lipo -archs "$APP/Contents/MacOS/Markdown-Author")"
-          ls -l dist/*.zip
+          ls -l dist/macos/*.zip
           if [ "${{ matrix.mode }}" = universal ]; then
             lipo -archs "$APP/Contents/MacOS/Markdown-Author" | grep -q x86_64
             lipo -archs "$APP/Contents/MacOS/Markdown-Author" | grep -q arm64
           fi
 
       - name: Self-test (packaged bundle)
-        run: '"dist/Markdown Author.app/Contents/MacOS/Markdown-Author" --self-test'
+        run: '"dist/macos/Markdown Author.app/Contents/MacOS/Markdown-Author" --self-test'
 
       # Exercises the Cocoa window, the menu bar and the first blit for real.
       - name: Window smoke test
         run: |
-          "dist/Markdown Author.app/Contents/MacOS/Markdown-Author" --no-register \
+          "dist/macos/Markdown Author.app/Contents/MacOS/Markdown-Author" --no-register \
             </dev/null >/tmp/app.log 2>&1 &
           APP=$!
           sleep 5

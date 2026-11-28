@@ -79,8 +79,8 @@ statically, so `Markdown-Author.exe` is a single file you can copy anywhere.
 ### macOS
 
 ```sh
-./builder.sh                  # Release build + "dist/Markdown Author.app"
-open "dist/Markdown Author.app"
+./builder.sh                  # Release build + "dist/macos/Markdown Author.app"
+open "dist/macos/Markdown Author.app"
 ```
 
 `builder.sh` configures, compiles, assembles the app bundle, builds
@@ -105,7 +105,7 @@ open build/*.app
 ```
 
 CMake names the bundle after the target (`Markdown-Author.app`); `builder.sh` copies
-it to `dist/Markdown Author.app` under the display name. `./build.sh` does the same
+it to `dist/macos/Markdown Author.app` under the display name. `./build.sh` does the same
 with less output. The bundle declares
 `net.daringfireball.markdown` ownership, so Finder's **Open With** lists it and
 `--status` can report whether it is the default.
@@ -114,16 +114,16 @@ with less output. The bundle declares
 
 ```sh
 sudo apt install build-essential cmake libx11-dev    # or your distro's equivalent
-./builder.sh                  # Release build + dist/Markdown-Author-<version>-linux-<arch>.tar.gz
-./dist/Markdown-Author-<version>-linux-<arch>/bin/Markdown-Author
+./builder.sh                  # Release build + dist/linux/Markdown-Author-<version>-linux-<arch>.tar.gz
+./dist/linux/Markdown-Author-<version>-linux-<arch>/bin/Markdown-Author
 ```
 
 The packaged tree keeps the usual prefix layout, so it can be copied straight into
 `~/.local` or `/usr/local`:
 
 ```sh
-cp -r dist/Markdown-Author-*-linux-*/bin/. ~/.local/bin/
-cp -r dist/Markdown-Author-*-linux-*/share/. ~/.local/share/
+cp -r dist/linux/Markdown-Author-*-linux-*/bin/. ~/.local/bin/
+cp -r dist/linux/Markdown-Author-*-linux-*/share/. ~/.local/share/
 ```
 
 That installs the binary, the desktop entry and the hicolor icon, which is what makes
@@ -145,14 +145,24 @@ XWayland is not supported.
 
 ## Distribution
 
+Every platform writes into its own folder under `dist/`, so a Linux or macOS build
+never overwrites the Windows artifacts and vice versa:
+
+```
+dist/
+  windows/    dist.bat
+  macos/      builder.sh on macOS
+  linux/      builder.sh on Linux
+```
+
 On Windows, `dist.bat` builds the static release executable and produces ready-to-ship
-artifacts in `dist\`:
+artifacts in `dist\windows\`:
 
 | File | Purpose |
 | --- | --- |
-| `Markdown-Author-<version>-win64.zip` | Portable archive: application, README, changelog, licence, samples and documentation images |
-| `Markdown-Author-<version>-win64-setup.exe` | Windows installer; all-users by default, with per-user settings |
-| `SHA256SUMS.txt` | SHA-256 hashes of the artifacts |
+| `dist/windows/Markdown-Author-<version>-win64.zip` | Portable archive: application, README, changelog, licence, samples and documentation images |
+| `dist/windows/Markdown-Author-<version>-win64-setup.exe` | Windows installer; all-users by default, with per-user settings |
+| `dist/windows/SHA256SUMS.txt` | SHA-256 hashes of the artifacts |
 
 Requirements: CMake 3.16+, MinGW-w64 (with `mingw32-make` on `PATH`) and, for the
 installer, Inno Setup 6.5.2 or newer. The script configures and builds `build-dist/`,
@@ -178,10 +188,10 @@ On macOS and Linux, `builder.sh` produces the equivalent distributables:
 
 | File | Purpose |
 | --- | --- |
-| `dist/Markdown Author.app` | macOS application bundle: native or universal binary, `Info.plist`, `.icns` icon, ad-hoc signature |
-| `Markdown-Author-<version>-macos-<arch>.zip` | The bundle, archived with `ditto` so the signature and resource forks survive |
-| `dist/Markdown-Author-<version>-linux-<arch>/` | Relocatable prefix tree: `bin/`, `share/applications/`, `share/icons/`, documentation |
-| `Markdown-Author-<version>-linux-<arch>.tar.gz` | That tree, archived |
+| `dist/macos/Markdown Author.app` | macOS application bundle: native or universal binary, `Info.plist`, `.icns` icon, ad-hoc signature |
+| `dist/macos/Markdown-Author-<version>-macos-<arch>.zip` | The bundle, archived with `ditto` so the signature and resource forks survive |
+| `dist/linux/Markdown-Author-<version>-linux-<arch>/` | Relocatable prefix tree: `bin/`, `share/applications/`, `share/icons/`, documentation |
+| `dist/linux/Markdown-Author-<version>-linux-<arch>.tar.gz` | That tree, archived |
 
 Both platforms run the packaged binary's self-test before the script reports success.
 The macOS bundle is signed ad-hoc only, so a copy downloaded from the internet needs
@@ -314,7 +324,7 @@ pull request:
   with `builder.sh` and re-runs the self-test from the staged tree.
 - **macOS** builds on an arm64 runner and once more as a universal (arm64 + x86_64)
   binary, runs the self-test from both the CMake bundle and the packaged
-  `dist/Markdown Author.app`, lints the `Info.plist`, verifies the code signature and
+  `dist/macos/Markdown Author.app`, lints the `Info.plist`, verifies the code signature and
   icon, and launches the window.
 
 ## Fonts and artwork

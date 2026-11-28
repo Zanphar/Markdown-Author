@@ -13,8 +13,8 @@ if ($cmake -match 'project\(MarkdownAuthor VERSION ([0-9]+\.[0-9]+\.[0-9]+)') {
   $version = $Matches[1]
 }
 
-$zip = Join-Path $root "dist\Markdown-Author-$version-win64.zip"
-$setup = Join-Path $root "dist\Markdown-Author-$version-win64-setup.exe"
+$zip = Join-Path $root "dist\windows\Markdown-Author-$version-win64.zip"
+$setup = Join-Path $root "dist\windows\Markdown-Author-$version-win64-setup.exe"
 if (-not (Test-Path $zip)) {
   throw "Missing $zip. Run dist.bat first."
 }

@@ -84,7 +84,7 @@ when the project version is bumped.
   Bash as well as Windows tools.
 - `dist.bat` fails on build, staging, archiving or compiler errors, skips the installer
   with a clear warning when Inno Setup is absent, and leaves only release artifacts in
-  `dist\`.
+  `dist\windows\`.
 
 #### Default app prompt
 
@@ -121,8 +121,11 @@ when the project version is bumped.
 
 #### macOS and Linux packaging
 
+- Each platform owns a folder under `dist/`: `dist.bat` writes `dist\windows\`, and
+  `builder.sh` writes `dist/macos/` or `dist/linux/` depending on the system, so
+  building on one platform never overwrites another's artifacts.
 - Added `builder.sh`, a packaging builder for macOS and Linux. On macOS it assembles
-  `dist/Markdown Author.app` — binary, `Info.plist`, an `.icns` icon generated from
+  `dist/macos/Markdown Author.app` — binary, `Info.plist`, an `.icns` icon generated from
   `res/Markdown-Author.png`, `PkgInfo`, a synchronised `LSMinimumSystemVersion` and an
   ad-hoc signature — and archives it with `ditto` so the signature survives. On Linux
   it stages a relocatable `bin/` + `share/` tree with the desktop entry, hicolor icon
