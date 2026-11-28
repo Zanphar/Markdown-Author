@@ -118,7 +118,8 @@ when the project version is bumped.
   `mimeapps.list`, and make `--status` report `default-handler: yes`;   `--unregister`
   must remove the desktop entry, clear the `mimeapps.list` association and send
   `--status` back to `no`, deleting `mimeapps.list` when nothing else was registered
-  and keeping it when another application's association remains. Finally it packages
+  and keeping it when another application's association remains, trimming only our
+  entry out of a `text/markdown` value list that another handler shares. Finally it packages
   with `builder.sh` and re-runs the packaged self-test.
   Windows installs MinGW-w64, builds with the `MinGW Makefiles` generator, runs the
   self-test and exercises registry registration: the prog id and its open command, the

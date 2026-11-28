@@ -108,6 +108,23 @@ jobs:
           grep -Fxq 'text/plain=Other-Editor.desktop' "$MIMEAPPS"
           echo "--- mimeapps.list kept for the other application ---"
           cat "$MIMEAPPS"
+
+          # A second handler for the same type shares the value list with us: only
+          # our entry may be trimmed out of it, and the file has to survive.
+          printf '[Default Applications]\ntext/markdown=Other-Editor.desktop;Markdown-Author.desktop;\n' > "$MIMEAPPS"
+          ./build/Markdown-Author --unregister
+          if [ ! -f "$MIMEAPPS" ]; then
+            echo "::error::mimeapps.list was deleted although it lists another handler"
+            exit 1
+          fi
+          if grep -q 'Markdown-Author\.desktop' "$MIMEAPPS"; then
+            echo "::error::our entry survived in a shared mimeapps.list"
+            cat "$MIMEAPPS"
+            exit 1
+          fi
+          grep -Fxq 'text/markdown=Other-Editor.desktop;' "$MIMEAPPS"
+          echo "--- mimeapps.list shared with another handler ---"
+          cat "$MIMEAPPS"
           echo "registration, status and removal behave as expected"
 
       # Creates a real window on a virtual display: window creation, the input

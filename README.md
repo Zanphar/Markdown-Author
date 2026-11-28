@@ -330,7 +330,8 @@ pull request:
   `mimeapps.list` records those types so `--status` reports `default-handler: yes`;
   `--unregister` must undo both and return `--status` to `no`, deleting `mimeapps.list`
   when it holds nothing else but keeping it when another application's association
-  remains. Finally it packages with `builder.sh` and re-runs the self-test from the
+  remains, including when that handler shares the `text/markdown` value list with
+  ours: only our entry is trimmed out of the list and the other one is left intact. Finally it packages with `builder.sh` and re-runs the self-test from the
   staged tree.
 - **Windows** (`windows-latest`) installs MinGW-w64, builds the Win32 backend with the
   `MinGW Makefiles` generator, runs `--self-test`, then registers file types and checks
