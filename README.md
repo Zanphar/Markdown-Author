@@ -249,7 +249,9 @@ before deleting the executable; settings are not touched.
 
 `--status` prints `default-handler: yes`, `no` or `unknown`, which is handy in a script.
 On Linux, `--unregister` removes both the desktop entry and the `mimeapps.list`
-association `--register` created, so `--status` returns to `no`.
+association `--register` created, so `--status` returns to `no`. A `mimeapps.list`
+that held nothing else is deleted, leaving an unregistered profile without a trace;
+one that still lists other applications is kept so their associations survive.
 The check follows the same rules the desktop uses: an explicit per-user choice first,
 then the per-user registration, then the machine-wide one (on Windows), the
 `xdg-mime` database (Linux) or LaunchServices (macOS).
@@ -326,8 +328,10 @@ pull request:
   It then registers the app and checks both halves of registration: the desktop entry
   names the binary by absolute path with `%f` and covers the Markdown types, and
   `mimeapps.list` records those types so `--status` reports `default-handler: yes`;
-  `--unregister` must undo both and return `--status` to `no`. Finally it packages with
-  `builder.sh` and re-runs the self-test from the staged tree.
+  `--unregister` must undo both and return `--status` to `no`, deleting `mimeapps.list`
+  when it holds nothing else but keeping it when another application's association
+  remains. Finally it packages with `builder.sh` and re-runs the self-test from the
+  staged tree.
 - **macOS** builds on an arm64 runner and once more as a universal (arm64 + x86_64)
   binary, runs the self-test from both the CMake bundle and the packaged
   `dist/macos/Markdown Author.app`, lints the `Info.plist`, verifies the code signature and

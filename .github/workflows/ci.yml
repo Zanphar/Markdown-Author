@@ -49,7 +49,9 @@ jobs:
           BIN=$(readlink -f ./build/Markdown-Author)
           DESKTOP="$HOME/.local/share/applications/Markdown-Author.desktop"
           LEGACY="$HOME/.local/share/applications/markdown-author.desktop"
-          rm -f "$DESKTOP" "$LEGACY"
+          MIMEAPPS="$HOME/.config/mimeapps.list"
+          MIMEAPPS_LEGACY="$HOME/.local/share/applications/mimeapps.list"
+          rm -f "$DESKTOP" "$LEGACY" "$MIMEAPPS" "$MIMEAPPS_LEGACY"
 
           ./build/Markdown-Author --register
           test -f "$DESKTOP"
@@ -68,7 +70,6 @@ jobs:
 
           # The mimeapps.list half: xdg-mime records both Markdown types as ours
           # and --status has to see that as the default handler.
-          MIMEAPPS="$HOME/.config/mimeapps.list"
           test "$(./build/Markdown-Author --status)" = "default-handler: yes"
           grep -Eq '^text/markdown=.*Markdown-Author\.desktop' "$MIMEAPPS"
           grep -Eq '^text/x-markdown=.*Markdown-Author\.desktop' "$MIMEAPPS"
@@ -82,11 +83,31 @@ jobs:
           fi
           test ! -e "$LEGACY"
           test "$(./build/Markdown-Author --status)" = "default-handler: no"
-          if [ -f "$MIMEAPPS" ] && grep -q 'Markdown-Author\.desktop' "$MIMEAPPS"; then
-            echo "::error::the mimeapps.list association survived --unregister"
+          # Nothing else was registered, so the file must be gone entirely.
+          if [ -e "$MIMEAPPS" ]; then
+            echo "::error::an empty mimeapps.list was left behind after --unregister"
             cat "$MIMEAPPS"
             exit 1
           fi
+          echo "an unregistered profile leaves no association file behind"
+
+          # The other half: another application's association keeps the file alive.
+          mkdir -p "$(dirname "$MIMEAPPS")"
+          printf '[Default Applications]\ntext/plain=Other-Editor.desktop\n' > "$MIMEAPPS"
+          ./build/Markdown-Author --register
+          grep -Eq '^text/markdown=.*Markdown-Author\.desktop' "$MIMEAPPS"
+          ./build/Markdown-Author --unregister
+          if [ ! -f "$MIMEAPPS" ]; then
+            echo "::error::mimeapps.list was deleted although it still had entries"
+            exit 1
+          fi
+          if grep -q 'Markdown-Author\.desktop' "$MIMEAPPS"; then
+            echo "::error::the mimeapps.list association survived --unregister"
+            exit 1
+          fi
+          grep -Fxq 'text/plain=Other-Editor.desktop' "$MIMEAPPS"
+          echo "--- mimeapps.list kept for the other application ---"
+          cat "$MIMEAPPS"
           echo "registration, status and removal behave as expected"
 
       # Creates a real window on a virtual display: window creation, the input

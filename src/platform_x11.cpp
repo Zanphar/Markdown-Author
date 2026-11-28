@@ -690,6 +690,24 @@ bool isOurDesktopFile(const std::string& name) {
   return name == "Markdown-Author.desktop" || name == "markdown-author.desktop";
 }
 
+// True when a mimeapps.list holds nothing but section headers and blank lines,
+// so deleting it takes no other application's association with it.
+bool holdsNoEntries(const std::string& text) {
+  size_t pos = 0;
+  while (pos < text.size()) {
+    const size_t nl = text.find('\n', pos);
+    std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+    pos = nl == std::string::npos ? text.size() : nl + 1;
+    const size_t first = line.find_first_not_of(" \t\r");
+    if (first == std::string::npos) continue;  // blank line
+    const size_t last = line.find_last_not_of(" \t\r");
+    line = line.substr(first, last - first + 1);
+    if (line.front() == '[') continue;  // "[Default Applications]" and friends
+    return false;                       // a key=value line, or a comment
+  }
+  return true;
+}
+
 // xdg-mime can set a default association but has no way to unset one, so
 // unregistering has to take the entry out of mimeapps.list itself. Removes this
 // application from the Markdown handler lists, keeping any other handler and the
@@ -752,6 +770,11 @@ bool dropRegistrationsFrom(const std::string& path) {
   }
 
   if (!changed) return false;
+  // An unregistered profile should not be left with an empty association file.
+  if (holdsNoEntries(out)) {
+    std::remove(path.c_str());
+    return true;
+  }
   const std::string tmp = path + ".tmp";
   FILE* w = std::fopen(tmp.c_str(), "wb");
   if (!w) return false;

@@ -115,10 +115,11 @@ when the project version is bumped.
   `_NET_WM_PID`. It then exercises file type registration with `xdg-utils` installed:
   `--register` must write a desktop entry whose `Exec` is the absolute path of that
   binary with `%f` and whose `MimeType` covers Markdown, record both Markdown types in
-  `mimeapps.list`, and make `--status` report `default-handler: yes`; `--unregister`
+  `mimeapps.list`, and make `--status` report `default-handler: yes`;   `--unregister`
   must remove the desktop entry, clear the `mimeapps.list` association and send
-  `--status` back to `no`. Finally it packages with `builder.sh` and re-runs the
-  packaged self-test.
+  `--status` back to `no`, deleting `mimeapps.list` when nothing else was registered
+  and keeping it when another application's association remains. Finally it packages
+  with `builder.sh` and re-runs the packaged self-test.
   macOS builds on an arm64 runner plus a universal (arm64 + x86_64) build, verifies the
   bundle's plist, icon and code signature, and launches the packaged application.
 
@@ -182,7 +183,9 @@ when the project version is bumped.
   desktop kept a default handler pointing at an application that no longer existed.
   `xdg-mime` can set an association but has no way to unset one, so the entry is now
   removed from the list directly, keeping other handlers and the rest of the file
-  intact.
+  intact. When that leaves the file with nothing but section headers, it is deleted,
+  so an unregistered profile keeps no trace; a file that still lists other
+  applications is left in place for them.
 - Saving is atomic: the document is written to a temporary file beside the target and
   then renamed over it, so a crash or a full disk mid-write can no longer leave the
   original truncated. A failed write leaves the file on disk untouched.
