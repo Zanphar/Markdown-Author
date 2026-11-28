@@ -120,6 +120,11 @@ when the project version is bumped.
   `--status` back to `no`, deleting `mimeapps.list` when nothing else was registered
   and keeping it when another application's association remains. Finally it packages
   with `builder.sh` and re-runs the packaged self-test.
+  Windows installs MinGW-w64, builds with the `MinGW Makefiles` generator, runs the
+  self-test and exercises registry registration: the prog id and its open command, the
+  `text/markdown` content type on every supported extension, the `Applications` entry
+  and the Default apps registration must all appear after `--register` and be gone
+  after `--unregister`.
   macOS builds on an arm64 runner plus a universal (arm64 + x86_64) build, verifies the
   bundle's plist, icon and code signature, and launches the packaged application.
 

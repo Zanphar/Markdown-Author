@@ -150,6 +150,130 @@ jobs:
           test -x build/prefix/bin/Markdown-Author
           test -f build/prefix/share/applications/Markdown-Author.desktop
 
+  windows:
+    name: Windows (MinGW, x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The image's copy of MinGW is not on PATH consistently, so install one.
+      - name: Install MinGW-w64
+        run: |
+          choco install mingw --no-progress -y
+          g++ --version
+          mingw32-make --version
+
+      - name: Report the toolchain
+        run: |
+          cmake --version | Select-Object -First 1
+          where.exe g++
+
+      - name: Configure
+        run: cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Self-test
+        run: .\build\Markdown-Author.exe --self-test
+
+      # Registration writes HKCU\Software\Classes, the Applications key, the
+      # Default apps Capabilities key and the RegisteredApplications value.
+      - name: File-type registration (registry)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path '.\build\Markdown-Author.exe').Path
+          $prog = 'MarkdownAuthor.md'
+          $classes = 'HKCU:\Software\Classes'
+          $exts = '.md', '.markdown', '.mdown', '.mkd', '.mdwn', '.mdtxt', '.mdtext'
+          $problems = [System.Collections.Generic.List[string]]::new()
+
+          function Get-RegValue([string] $path, [string] $name = '(default)') {
+            $item = Get-ItemProperty -Path $path -ErrorAction SilentlyContinue
+            if ($null -eq $item) { return $null }
+            return $item.$name
+          }
+
+          & $exe --register
+          if ($LASTEXITCODE -ne 0) { throw "--register exited with $LASTEXITCODE" }
+
+          if ((Get-RegValue "$classes\$prog") -ne 'Markdown document') {
+            $problems.Add("$prog has no default description") }
+          $command = Get-RegValue "$classes\$prog\shell\open\command"
+          Write-Host "open command: $command"
+          if ($command -ne "`"$exe`" `"%1`"") {
+            $problems.Add("$prog open command does not run $exe with %1") }
+
+          foreach ($ext in $exts) {
+            $path = "$classes\$ext"
+            if (-not (Test-Path $path)) { $problems.Add("$ext key was not created"); continue }
+            if ((Get-RegValue $path) -ne $prog) { $problems.Add("$ext does not default to $prog") }
+            if ((Get-RegValue $path 'Content Type') -ne 'text/markdown') {
+              $problems.Add("$ext has no text/markdown content type") }
+            $openWith = Get-ItemProperty -Path "$path\OpenWithProgids" -ErrorAction SilentlyContinue
+            if ($null -eq $openWith -or $null -eq $openWith.PSObject.Properties[$prog]) {
+              $problems.Add("$ext OpenWithProgids does not list $prog") }
+          }
+
+          if ((Get-RegValue "$classes\Applications\Markdown-Author.exe") -ne 'Markdown Author') {
+            $problems.Add('the Applications entry is missing') }
+          if ((Get-RegValue 'HKCU:\Software\RegisteredApplications' 'MarkdownAuthor') -ne
+              'Software\MarkdownAuthor\Capabilities') {
+            $problems.Add('the RegisteredApplications entry is missing') }
+          if ((Get-RegValue 'HKCU:\Software\MarkdownAuthor\Capabilities' 'ApplicationName') -ne
+              'Markdown Author') {
+            $problems.Add('the Capabilities ApplicationName is missing') }
+          foreach ($ext in $exts) {
+            if ((Get-RegValue 'HKCU:\Software\MarkdownAuthor\Capabilities\FileAssociations' $ext) -ne $prog) {
+              $problems.Add("the Capabilities key does not claim $ext") }
+          }
+
+          # A per-user choice wins over our registration, so only assert --status
+          # when the image has not already decided one of these extensions.
+          $chosen = @()
+          foreach ($ext in $exts) {
+            if (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\$ext\UserChoice") {
+              $chosen += $ext }
+          }
+          $status = (& $exe --status) -join ''
+          Write-Host "status after --register: $status"
+          if ($chosen.Count -gt 0) {
+            Write-Host "per-user choice already set for $($chosen -join ', '); not asserting --status"
+          } elseif ($status -ne 'default-handler: yes') {
+            $problems.Add("--status said '$status' after --register") }
+
+          & $exe --unregister
+          if ($LASTEXITCODE -ne 0) { throw "--unregister exited with $LASTEXITCODE" }
+
+          if (Test-Path "$classes\$prog") { $problems.Add("$prog survived --unregister") }
+          if (Test-Path "$classes\Applications\Markdown-Author.exe") {
+            $problems.Add('the Applications entry survived --unregister') }
+          if (Test-Path 'HKCU:\Software\MarkdownAuthor') {
+            $problems.Add('the Capabilities key survived --unregister') }
+          if ($null -ne (Get-RegValue 'HKCU:\Software\RegisteredApplications' 'MarkdownAuthor')) {
+            $problems.Add('the RegisteredApplications entry survived --unregister') }
+          foreach ($ext in $exts) {
+            $path = "$classes\$ext"
+            if (-not (Test-Path $path)) { continue }
+            if ((Get-RegValue $path) -eq $prog) { $problems.Add("$ext still defaults to $prog") }
+            if ((Get-RegValue $path 'Content Type') -eq 'text/markdown') {
+              $problems.Add("$ext still claims text/markdown") }
+            $openWith = Get-ItemProperty -Path "$path\OpenWithProgids" -ErrorAction SilentlyContinue
+            if ($null -ne $openWith -and $null -ne $openWith.PSObject.Properties[$prog]) {
+              $problems.Add("$ext OpenWithProgids still lists $prog") }
+          }
+          $status = (& $exe --status) -join ''
+          Write-Host "status after --unregister: $status"
+          if ($status -eq 'default-handler: yes') {
+            $problems.Add('--status still reports yes after --unregister') }
+
+          if ($problems.Count -gt 0) {
+            foreach ($problem in $problems) { Write-Host "::error::$problem" }
+            exit 1
+          }
+          Write-Host 'registration and removal behave as expected'
+
   macos:
     name: macOS (${{ matrix.mode }}, ${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}

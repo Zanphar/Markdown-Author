@@ -332,6 +332,13 @@ pull request:
   when it holds nothing else but keeping it when another application's association
   remains. Finally it packages with `builder.sh` and re-runs the self-test from the
   staged tree.
+- **Windows** (`windows-latest`) installs MinGW-w64, builds the Win32 backend with the
+  `MinGW Makefiles` generator, runs `--self-test`, then registers file types and checks
+  the registry: the `MarkdownAuthor.md` prog id, its `"<exe>" "%1"` open command, the
+  `text/markdown` content type on all seven extensions, the `Applications`
+  entry and the `RegisteredApplications` + `Capabilities` pair that Default apps needs,
+  with `--status` reporting `default-handler: yes` when the image has no per-user
+  choice of its own. `--unregister` must remove all of it and return `--status` to `no`.
 - **macOS** builds on an arm64 runner and once more as a universal (arm64 + x86_64)
   binary, runs the self-test from both the CMake bundle and the packaged
   `dist/macos/Markdown Author.app`, lints the `Info.plist`, verifies the code signature and
