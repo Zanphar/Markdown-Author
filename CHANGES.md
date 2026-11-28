@@ -121,8 +121,9 @@ when the project version is bumped.
   and keeping it when another application's association remains, trimming only our
   entry out of a `text/markdown` value list that another handler shares. Finally it packages
   with `builder.sh` and re-runs the packaged self-test.
-  Windows installs MinGW-w64, builds with the `MinGW Makefiles` generator, runs the
-  self-test and exercises registry registration: the prog id and its open command, the
+  Windows builds with the MinGW-w64 toolchain shipped in `C:\mingw64` — asserting it is
+  GCC 13 or newer, and failing with a clear message if the image ever drops it — with
+  the `MinGW Makefiles` generator, runs the self-test and exercises registry registration: the prog id and its open command, the
   `text/markdown` content type on every supported extension, the `Applications` entry
   and the Default apps registration must all appear after `--register` and be gone
   after `--unregister`.

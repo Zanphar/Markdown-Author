@@ -173,17 +173,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The image's copy of MinGW is not on PATH consistently, so install one.
-      - name: Install MinGW-w64
+      # The image already carries MinGW-w64 (niXman build, UCRT, GCC 15.x) in
+      # C:\mingw64 and puts it on the machine PATH, so installing it again through
+      # Chocolatey only spent minutes downloading the same toolchain.
+      - name: Use the bundled MinGW-w64
+        shell: pwsh
         run: |
-          choco install mingw --no-progress -y
-          g++ --version
-          mingw32-make --version
+          $bin = 'C:\mingw64\bin'
+          $gxx = Join-Path $bin 'g++.exe'
+          if (-not (Test-Path $gxx)) {
+            throw "The runner image no longer ships MinGW-w64 at $bin; add a toolchain install step to ci.yml."
+          }
+          if (-not (Test-Path (Join-Path $bin 'mingw32-make.exe'))) {
+            throw "MinGW-w64 at $bin has no mingw32-make."
+          }
+          # Prepend it, so another MinGW that a later step might add cannot win.
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding ascii
 
-      - name: Report the toolchain
-        run: |
-          cmake --version | Select-Object -First 1
+          $version = (& $gxx -dumpversion) -join ''
+          Write-Host "g++ $version from $bin"
+          if ([int]($version.Split('.')[0]) -lt 13) {
+            throw "MinGW-w64 GCC $version is older than the GCC 13 this project needs."
+          }
           where.exe g++
+          cmake --version | Select-Object -First 1
 
       - name: Configure
         run: cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release

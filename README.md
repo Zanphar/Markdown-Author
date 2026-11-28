@@ -333,7 +333,9 @@ pull request:
   remains, including when that handler shares the `text/markdown` value list with
   ours: only our entry is trimmed out of the list and the other one is left intact. Finally it packages with `builder.sh` and re-runs the self-test from the
   staged tree.
-- **Windows** (`windows-latest`) installs MinGW-w64, builds the Win32 backend with the
+- **Windows** (`windows-latest`) builds the Win32 backend with the MinGW-w64 toolchain
+  the image already ships in `C:\mingw64` — the job asserts it is GCC 13 or newer
+  instead of spending minutes installing another copy — using the
   `MinGW Makefiles` generator, runs `--self-test`, then registers file types and checks
   the registry: the `MarkdownAuthor.md` prog id, its `"<exe>" "%1"` open command, the
   `text/markdown` content type on all seven extensions, the `Applications`
