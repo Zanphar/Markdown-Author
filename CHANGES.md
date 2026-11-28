@@ -112,10 +112,13 @@ when the project version is bumped.
 - `.github/workflows/ci.yml` builds and tests both non-Windows backends on every push.
   Ubuntu installs `libx11-dev` and Xvfb, runs the self-test, renders headlessly, opens a
   real window on the virtual display and checks `WM_CLASS`, `_NET_WM_NAME` and
-  `_NET_WM_PID`. It then exercises file type registration: `--register` must write a
-  desktop entry whose `Exec` is the absolute path of that binary with `%f` and whose
-  `MimeType` covers Markdown, and `--unregister` must remove it again. Finally it
-  packages with `builder.sh` and re-runs the packaged self-test.
+  `_NET_WM_PID`. It then exercises file type registration with `xdg-utils` installed:
+  `--register` must write a desktop entry whose `Exec` is the absolute path of that
+  binary with `%f` and whose `MimeType` covers Markdown, record both Markdown types in
+  `mimeapps.list`, and make `--status` report `default-handler: yes`; `--unregister`
+  must remove the desktop entry, clear the `mimeapps.list` association and send
+  `--status` back to `no`. Finally it packages with `builder.sh` and re-runs the
+  packaged self-test.
   macOS builds on an arm64 runner plus a universal (arm64 + x86_64) build, verifies the
   bundle's plist, icon and code signature, and launches the packaged application.
 
@@ -173,6 +176,13 @@ when the project version is bumped.
 
 ### Fixed
 
+- Unregistering on Linux now clears the default association as well as the desktop
+  entry. `--unregister` deleted `Markdown-Author.desktop` but left
+  `text/markdown=Markdown-Author.desktop` in `~/.config/mimeapps.list`, so the
+  desktop kept a default handler pointing at an application that no longer existed.
+  `xdg-mime` can set an association but has no way to unset one, so the entry is now
+  removed from the list directly, keeping other handlers and the rest of the file
+  intact.
 - Saving is atomic: the document is written to a temporary file beside the target and
   then renamed over it, so a crash or a full disk mid-write can no longer leave the
   original truncated. A failed write leaves the file on disk untouched.

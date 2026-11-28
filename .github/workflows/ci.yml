@@ -18,8 +18,9 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
+          # xdg-utils is what the X11 backend calls to record the default handler.
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake libx11-dev xvfb xdotool x11-utils
+            build-essential cmake libx11-dev xvfb xdotool x11-utils xdg-utils
 
       - name: Check the shell scripts
         run: |
@@ -65,13 +66,28 @@ jobs:
           grep -Fxq 'Name=Markdown Author' "$DESKTOP"
           grep -Fxq 'MimeType=text/markdown;text/x-markdown;' "$DESKTOP"
 
+          # The mimeapps.list half: xdg-mime records both Markdown types as ours
+          # and --status has to see that as the default handler.
+          MIMEAPPS="$HOME/.config/mimeapps.list"
+          test "$(./build/Markdown-Author --status)" = "default-handler: yes"
+          grep -Eq '^text/markdown=.*Markdown-Author\.desktop' "$MIMEAPPS"
+          grep -Eq '^text/x-markdown=.*Markdown-Author\.desktop' "$MIMEAPPS"
+          echo "--- mimeapps.list ---"
+          cat "$MIMEAPPS"
+
           ./build/Markdown-Author --unregister
           if [ -e "$DESKTOP" ]; then
             echo "::error::the desktop entry survived --unregister"
             exit 1
           fi
           test ! -e "$LEGACY"
-          echo "registration and removal behave as expected"
+          test "$(./build/Markdown-Author --status)" = "default-handler: no"
+          if [ -f "$MIMEAPPS" ] && grep -q 'Markdown-Author\.desktop' "$MIMEAPPS"; then
+            echo "::error::the mimeapps.list association survived --unregister"
+            cat "$MIMEAPPS"
+            exit 1
+          fi
+          echo "registration, status and removal behave as expected"
 
       # Creates a real window on a virtual display: window creation, the input
       # method context, WM_CLASS/_NET_WM_NAME and the first blit all run.

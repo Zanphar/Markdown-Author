@@ -248,6 +248,8 @@ offline profile whose user hive can be opened. The uninstaller runs it automatic
 before deleting the executable; settings are not touched.
 
 `--status` prints `default-handler: yes`, `no` or `unknown`, which is handy in a script.
+On Linux, `--unregister` removes both the desktop entry and the `mimeapps.list`
+association `--register` created, so `--status` returns to `no`.
 The check follows the same rules the desktop uses: an explicit per-user choice first,
 then the per-user registration, then the machine-wide one (on Windows), the
 `xdg-mime` database (Linux) or LaunchServices (macOS).
@@ -318,10 +320,14 @@ scripts/make-assets.ps1                           # regenerate the sample image 
 `.github/workflows/ci.yml` builds and tests both non-Windows backends on every push and
 pull request:
 
-- **Linux** (Ubuntu 24.04) installs `libx11-dev` and Xvfb, builds the X11 backend, runs
-  `--self-test`, renders a screenshot headlessly, opens a real window on a virtual
-  display and asserts `WM_CLASS`, `_NET_WM_NAME` and `_NET_WM_PID` are set, then packages
-  with `builder.sh` and re-runs the self-test from the staged tree.
+- **Linux** (Ubuntu 24.04) installs `libx11-dev`, `xdg-utils` and Xvfb, builds the X11
+  backend, runs `--self-test`, renders a screenshot headlessly, and opens a real window on
+  a virtual display where it asserts `WM_CLASS`, `_NET_WM_NAME` and `_NET_WM_PID` are set.
+  It then registers the app and checks both halves of registration: the desktop entry
+  names the binary by absolute path with `%f` and covers the Markdown types, and
+  `mimeapps.list` records those types so `--status` reports `default-handler: yes`;
+  `--unregister` must undo both and return `--status` to `no`. Finally it packages with
+  `builder.sh` and re-runs the self-test from the staged tree.
 - **macOS** builds on an arm64 runner and once more as a universal (arm64 + x86_64)
   binary, runs the self-test from both the CMake bundle and the packaged
   `dist/macos/Markdown Author.app`, lints the `Info.plist`, verifies the code signature and

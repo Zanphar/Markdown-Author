@@ -613,14 +613,20 @@ std::string shellQuote(const std::string& s) {
 
 }  // namespace
 
-std::string configDir() {
-  static std::string cached;
-  if (!cached.empty()) return cached;
+// $XDG_CONFIG_HOME, or ~/.config. Where xdg-mime keeps mimeapps.list.
+std::string configHome() {
   std::string base;
   if (const char* xdg = std::getenv("XDG_CONFIG_HOME")) base = xdg;
   if (base.empty()) {
     if (const char* home = std::getenv("HOME")) base = std::string(home) + "/.config";
   }
+  return base;
+}
+
+std::string configDir() {
+  static std::string cached;
+  if (!cached.empty()) return cached;
+  const std::string base = configHome();
   if (base.empty()) return std::string();
   std::string dir = base + "/markdown-author";
   makeDirectories(dir);
@@ -635,6 +641,11 @@ void registerFileTypes() {
   if (home.empty() || exe.empty()) return;
   std::string dir = home + "/.local/share/applications";
   makeDirectories(dir);
+  // xdg-mime writes the association into mimeapps.list but will not create the
+  // directory holding it, and it reports success even when the write failed, so
+  // the first association of a fresh profile would silently go missing.
+  const std::string config = configHome();
+  if (!config.empty()) makeDirectories(config);
   FILE* f = std::fopen((dir + "/Markdown-Author.desktop").c_str(), "wb");
   if (!f) return;
   std::fprintf(f,
@@ -673,6 +684,98 @@ HandlerStatus handlerStatus() {
 
 void requestDefaultHandler() { registerFileTypes(); }
 
+namespace {
+
+bool isOurDesktopFile(const std::string& name) {
+  return name == "Markdown-Author.desktop" || name == "markdown-author.desktop";
+}
+
+// xdg-mime can set a default association but has no way to unset one, so
+// unregistering has to take the entry out of mimeapps.list itself. Removes this
+// application from the Markdown handler lists, keeping any other handler and the
+// rest of the file byte for byte. Returns true when the file changed.
+bool dropRegistrationsFrom(const std::string& path) {
+  FILE* f = std::fopen(path.c_str(), "rb");
+  if (!f) return false;
+  std::string text;
+  char buf[4096];
+  size_t got;
+  while ((got = std::fread(buf, 1, sizeof buf, f)) > 0) text.append(buf, got);
+  std::fclose(f);
+
+  std::string out;
+  bool changed = false;
+  size_t pos = 0;
+  while (pos < text.size()) {
+    size_t nl = text.find('\n', pos);
+    const bool last = nl == std::string::npos;
+    std::string line = text.substr(pos, last ? std::string::npos : nl - pos);
+    pos = last ? text.size() : nl + 1;
+
+    bool lineChanged = false;
+    bool drop = false;
+    const size_t eq = line.find('=');
+    if (eq != std::string::npos) {
+      const std::string key = line.substr(0, eq);
+      if (key == "text/markdown" || key == "text/x-markdown") {
+        // The value is a ';' separated list of desktop files.
+        std::string kept;
+        std::string name;
+        for (size_t i = eq + 1; i <= line.size(); ++i) {
+          if (i == line.size() || line[i] == ';') {
+            if (!name.empty()) {
+              if (isOurDesktopFile(name)) {
+                lineChanged = true;
+              } else {
+                kept += name;
+                kept.push_back(';');
+              }
+              name.clear();
+            }
+          } else {
+            name.push_back(line[i]);
+          }
+        }
+        if (lineChanged) {
+          if (kept.empty()) drop = true;  // nothing left: drop the whole line
+          else line = key + "=" + kept;
+        }
+      }
+    }
+    if (drop) {
+      changed = true;
+      continue;
+    }
+    if (lineChanged) changed = true;
+    out += line;
+    if (!last) out.push_back('\n');
+  }
+
+  if (!changed) return false;
+  const std::string tmp = path + ".tmp";
+  FILE* w = std::fopen(tmp.c_str(), "wb");
+  if (!w) return false;
+  bool ok = std::fwrite(out.data(), 1, out.size(), w) == out.size();
+  if (std::fclose(w) != 0) ok = false;
+  if (!ok || std::rename(tmp.c_str(), path.c_str()) != 0) {
+    std::remove(tmp.c_str());
+    return false;
+  }
+  return true;
+}
+
+std::vector<std::string> mimeappsLists(const std::string& home) {
+  std::vector<std::string> lists;
+  std::string config = configHome();
+  if (config.empty()) config = home + "/.config";
+  lists.push_back(config + "/mimeapps.list");
+  // Older xdg-mime releases wrote the association here instead.
+  lists.push_back(home + "/.local/share/applications/mimeapps.list");
+  return lists;
+}
+
+}  // namespace
+
 void unregisterFileTypes(bool allUsers) {
   (void)allUsers;
   std::string home;
@@ -681,6 +784,9 @@ void unregisterFileTypes(bool allUsers) {
   std::remove((home + "/.local/share/applications/Markdown-Author.desktop").c_str());
   // A pre-rename launch installed the lowercase desktop file; remove it too.
   std::remove((home + "/.local/share/applications/markdown-author.desktop").c_str());
+  // The default association outlives the desktop file and would quietly point at
+  // an application that no longer exists, so drop it as well.
+  for (const std::string& list : mimeappsLists(home)) dropRegistrationsFrom(list);
 }
 
 const std::string& lastError() { return g.error; }
